@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-exporter
+  annotations:
+    ops.k8s.io/desc: 抓取解析Nginx服务连接状态
+    ops.k8s.io/git: https://github.com/weiyigeek/nginx-exporter
+    ops.k8s.io/name: nginx-exporter
+    ops.k8s.io/type: app
+    ops.k8s.io/url: http://127.0.0.1:8080/metrics
+  namespace: devops
+spec:
+  selector:
+    app: nginx-exporter
+    env: prod
+    ref: ops
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      nodePort: 32111
+  type: NodePort
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-exporter
+  labels:
+    app: nginx-exporter
+    env: prod
+    ref: ops
+  namespace: devops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-exporter
+      env: prod
+      ref: ops
+  template:
+    metadata:
+      labels:
+        app: nginx-exporter
+        env: prod
+        ref: ops
+      annotations:
+        ops.k8s.io/desc: 抓取解析Nginx服务连接状态
+        ops.k8s.io/git: https://github.com/weiyigeek/nginx-exporter
+        ops.k8s.io/name: nginx-exporter
+        ops.k8s.io/type: app
+        ops.k8s.io/url: http://127.0.0.1:8080/metrics
+    spec:
+      containers:
+      - name: app
+        image: harbor.weiygeek.top/library/nginx_exporter:v1.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: TZ
+          value: "Asia/Shanghai"
+        - name: APP_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['ops.k8s.io/name']
+        - name: APP_DESC
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['ops.k8s.io/desc']
+        - name: APP_GIT
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['ops.k8s.io/git']
+        - name: APP_URL
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.annotations['ops.k8s.io/url']
+        - name: APP_NAMESPACE
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.namespace
+        ports:
+        - containerPort: 8080
+          name: http
+      restartPolicy: Always
